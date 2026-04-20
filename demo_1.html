@@ -1,0 +1,1136 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Plataforma de Gestión Hunter</title>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800&family=Barlow+Condensed:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAZElEQVQ4T2NkwAAYgViQGDwAMwBkgVgYvAGYAZgF8AMwAzAGYAZgFmAAYCZgFmAAwEygf4CZgFmAAQAzAbMAAwBmAmYBBgDMBMwCDADYAnEGfXy7vAMwAzALMAZgBmAW8A5oGNAwAP0Fv16+wK3QAAAABJRU5ErkJggg==">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --red:#e61919; --red-hover:#cc1515; --gray:#c2c2c2; --gray-light:#e8e8e8; --white:#ffffff; --dark:#1a1a1a; --text:#2d2d2d; --text-muted:#666666; --green:#16a34a; --orange:#d97706; --shadow:0 2px 12px rgba(0,0,0,.08);
+}
+/* Evitar scroll horizontal en toda la página */
+html, body { max-width: 100vw; overflow-x: hidden; font-family:'Barlow',sans-serif; background-color:#f5f5f5; color:var(--text); }
+
+.header{background:var(--red);color:var(--white);padding:15px 30px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 4px 15px rgba(230,25,25,.3);}
+.header-left{display:flex;align-items:center;gap:12px;}
+.header-title{font-family:'Barlow Condensed',sans-serif;font-size:26px;letter-spacing:1px;text-transform:uppercase;font-weight:700;}
+.nav-date{font-size:14px;font-weight:500;background:rgba(255,255,255,.2);padding:6px 14px;border-radius:20px; display:flex; gap:15px; align-items:center;}
+
+/* INDICADOR CLOUD */
+.cloud-status { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.cloud-dot { width: 12px; height: 12px; background: #999; border-radius: 50%; transition: 0.3s;}
+.cloud-dot.online { background: #4ade80; box-shadow: 0 0 10px #4ade80; animation: pulse-green 2s infinite; }
+.cloud-dot.offline { background: #f87171; box-shadow: 0 0 10px #f87171; animation: pulse-red 1s infinite; }
+@keyframes pulse-green { 0% { opacity:1; } 50% { opacity:0.5; } 100% { opacity:1; } }
+@keyframes pulse-red { 0% { opacity:1; } 50% { opacity:0.3; } 100% { opacity:1; } }
+.text-online { color: #4ade80; }
+.text-offline { color: #fca5a5; }
+
+.logout-btn {background:transparent; border:1px solid var(--white); color:var(--white); padding:4px 10px; border-radius:15px; cursor:pointer; font-weight:600; font-size:12px; transition:0.2s;}
+.logout-btn:hover {background:var(--white); color:var(--red);}
+
+.view {display:none; animation: fadeIn 0.3s ease; width: 100%;}
+.view.active {display:block;}
+@keyframes fadeIn { from{opacity:0; transform:translateY(5px)} to{opacity:1; transform:translateY(0)} }
+
+/* HOME MENU */
+.home-container {max-width:1000px; margin:60px auto; padding:20px; text-align:center;}
+.home-grid {display:grid; grid-template-columns:repeat(auto-fit, minmax(200px, 1fr)); gap:25px; margin-top:40px;}
+.module-card {background:var(--white); padding:40px 20px; border-radius:12px; box-shadow:var(--shadow); cursor:pointer; border-bottom:5px solid transparent; transition:all 0.3s;}
+.module-card:hover {transform:translateY(-5px); border-bottom-color:var(--red); box-shadow:0 10px 25px rgba(230,25,25,.15);}
+.module-icon {font-size:40px; margin-bottom:15px; color:var(--red);}
+.module-title {font-family:'Barlow Condensed',sans-serif; font-size:20px; text-transform:uppercase; font-weight:700; color:var(--dark);}
+
+/* LOGIN */
+.login-box {background:var(--white); max-width:400px; margin:80px auto; padding:40px 30px; border-radius:12px; box-shadow:var(--shadow); border-top:5px solid var(--red);}
+.login-title {font-family:'Barlow Condensed',sans-serif; font-size:24px; text-align:center; margin-bottom:25px; color:var(--dark);}
+
+/* TABS */
+.tabs-nav{background:var(--white);padding:0 30px;display:flex;gap:5px;box-shadow:0 2px 5px rgba(0,0,0,.05);border-bottom: 2px solid var(--gray-light);overflow-x:auto;}
+.tab-btn{background:transparent;border:none;padding:15px 20px;font-family:'Barlow',sans-serif;font-size:15px;font-weight:600;color:var(--text-muted);cursor:pointer;border-bottom: 3px solid transparent;transition:all .2s;white-space:nowrap;}
+.tab-btn:hover{color:var(--red);background: #fafafa;}
+.tab-btn.active{color:var(--red);border-bottom: 3px solid var(--red);}
+.tab-content{display:none;}
+.tab-content.active{display:block; animation: fadeIn 0.3s ease;}
+
+.container{max-width:1250px;margin:30px auto;padding:0 20px;}
+.card{background:var(--white);border-radius:10px;padding:25px;box-shadow:var(--shadow);border-top:4px solid var(--gray);margin-bottom:25px;overflow-x: auto;}
+.card-red{border-top-color: var(--red);}
+.card-title{font-family:'Barlow Condensed',sans-serif;font-size:22px;margin-bottom:20px;color:var(--dark);text-transform:uppercase;display:flex;justify-content:space-between;align-items:center;}
+
+.btn{background:var(--red);color:var(--white);border:none;padding:10px 20px;border-radius:6px;font-family:'Barlow',sans-serif;font-weight:600;font-size:14px;cursor:pointer;transition:all .2s;}
+.btn:hover{background:var(--red-hover);}
+.btn-outline{background:transparent;border:2px solid var(--gray);color:var(--text-muted);padding: 6px 12px;font-size: 12px;}
+.btn-outline:hover{border-color:var(--text);color:var(--text);}
+.btn-delete {border-color: #fca5a5;color: #dc2626;margin-left: 5px;}
+.btn-delete:hover {border-color: #dc2626;background-color: #fee2e2;}
+
+.table{width:100%;border-collapse:collapse;font-size:14px; min-width:800px;}
+.table th{text-align:left;padding:14px 12px;border-bottom:2px solid var(--gray);color:var(--text-muted);font-weight:700; text-transform:uppercase;}
+.table td{padding:14px 12px;border-bottom:1px solid var(--gray-light);vertical-align:middle}
+.table tr:hover td{background-color:#fafafa}
+.td-cod{color:var(--text-muted);font-family:monospace;font-size:13px}
+.td-num{text-align:right}
+
+.badge{padding:5px 10px;border-radius:4px;font-size:12px;font-weight:700;text-transform:uppercase}
+.badge-green{background:#dcfce7;color:#166534}
+.badge-orange{background:#fef3c7;color:#92400e}
+.badge-red{background:#fee2e2;color:#991b1b}
+
+/* Grillas controladas por CSS */
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.cmd-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+.form-group{margin-bottom:15px}
+.form-label{display:block;font-size:13px;font-weight:700;margin-bottom:6px;color:var(--text-muted); text-transform:uppercase;}
+.form-input{width:100%;padding:10px 12px;border:1px solid var(--gray);border-radius:6px;font-family:'Barlow',sans-serif;font-size:14px}
+.form-input:focus{outline:none;border-color:var(--red)}
+.form-input:disabled, .form-input[readonly] { background-color: var(--gray-light); cursor: not-allowed; }
+.form-msg{font-size:13px;margin-top:5px;min-height:18px}
+.form-msg.err{color:var(--red)}
+
+.modal{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .2s; z-index:1000;}
+.modal.open{opacity:1;pointer-events:auto}
+.modal-box{background:var(--white);width:90%;max-width:450px;max-height:90vh;overflow-y:auto;border-radius:10px;padding:30px;box-shadow:0 10px 30px rgba(0,0,0,.3); border-top: 5px solid var(--red);}
+.modal-title{font-family:'Barlow Condensed',sans-serif;font-size:24px;margin-bottom:20px; color:var(--dark);}
+.modal-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:20px}
+
+/* PERMISOS CHECKBOXES */
+.perms-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 5px; }
+.perm-label { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+
+/* ESTILOS EQUIPOS EXTERNOS */
+.camera-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 15px; padding: 15px; background: #fafafa; border: 2px dashed var(--gray); border-radius: 8px; text-align: center; }
+.codes-cart { background: #fdfdfd; border: 1px solid var(--gray-light); border-radius: 6px; padding: 15px; margin-top: 15px; }
+.codes-cart h4 { margin-bottom: 10px; font-size: 14px; color: var(--dark); display: flex; justify-content: space-between; }
+.ext-list-group { list-style: none; margin-top: 10px; }
+.ext-list-group li { padding: 10px; border-bottom: 1px solid var(--gray-light); display: flex; justify-content: space-between; align-items: center; font-size: 14px; font-weight: 500; background: white; margin-bottom: 5px; border-radius: 4px; }
+.summary-box { display: none; margin-top: 25px; padding: 20px; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; }
+.summary-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top:15px; }
+.ext-pre { background: #ffffff; padding: 15px; border-radius: 6px; border: 1px dashed #cbd5e1; font-family: monospace; font-size: 14px; white-space: pre-wrap; color: #334155; }
+
+.grid-op{display:grid;grid-template-columns:2fr 1fr;gap:25px}
+.col-charts{display:flex;flex-direction:column;gap:25px;}
+.empty{text-align:center;padding:40px!important;color:var(--text-muted);font-style:italic}
+
+/* COMANDOS CENTER RESTAURADO */
+.cmd-front-panel { background: var(--white); padding: 30px; border-radius: 12px; box-shadow: var(--shadow); border-top: 5px solid var(--red); margin-bottom: 30px; }
+.cmd-steps-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: center; }
+.cmd-step { background: var(--gray-light); padding: 15px 20px; border-radius: 8px; position: relative; }
+.cmd-step .step-num { position: absolute; top: -10px; left: -10px; background: var(--red); color: var(--white); width: 25px; height: 25px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 12px; font-weight: 800; }
+.cmd-step label { display: block; font-size: 11px; font-weight: 800; color: var(--text-muted); text-transform: uppercase; margin-bottom: 5px; }
+.welcome-cmd {text-align:center; padding:50px 20px; background:var(--white); border-radius:12px; box-shadow:var(--shadow); border: 2px dashed var(--gray);}
+.welcome-cmd h2 {font-family:'Barlow Condensed',sans-serif; font-size:32px; color:var(--dark); margin-bottom:10px;}
+.cmd-result-card { background: var(--white); border-radius: 12px; box-shadow: 0 10px 30px rgba(230,25,25,.1); overflow: hidden; border: 1px solid var(--gray-light); animation: fadeIn 0.3s ease; }
+.cmd-breadcrumb { background: var(--dark); color: var(--white); padding: 15px 25px; font-family: monospace; font-size: 13px; letter-spacing: 1px; }
+.cmd-header-area { padding: 25px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--gray-light); }
+.cmd-header-area h3 { font-family: 'Barlow Condensed', sans-serif; font-size: 28px; text-transform: uppercase; color: var(--dark); margin-bottom: 5px; }
+.cmd-box-area { padding: 30px 25px; background: #fdfdfd; }
+.cmd-box-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; font-size:13px; font-weight:700; color:var(--text-muted); text-transform:uppercase;}
+.cmd-code-display { background: #1e1e1e; color: #4ade80; font-family: monospace; font-size: 20px; padding: 20px; border-radius: 8px; border-left: 5px solid var(--red); word-wrap: break-word; }
+.cmd-info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; padding: 0 25px 25px 25px; background: #fdfdfd; }
+.info-card { background: var(--white); padding: 20px; border-radius: 8px; border: 1px solid var(--gray-light); box-shadow: var(--shadow); }
+.resp-box { display: block; background: #f0fdf4; color: #166534; padding: 12px; border-radius: 6px; font-family: monospace; font-weight: bold; border: 1px solid #bbf7d0; }
+.notes-box { font-size: 14px; color: var(--text); line-height: 1.6; white-space: pre-wrap; }
+.admin-cmd-list {list-style:none; margin-top:20px;}
+.admin-cmd-item {background:var(--white); padding:15px; margin-bottom:10px; border-radius:6px; display:flex; justify-content:space-between; align-items:center; border:1px solid var(--gray-light);}
+.input-group { display: flex; gap: 10px; align-items: center; margin-bottom: 10px;}
+.input-group input { flex: 1; }
+
+/* ================= CHATBOT IA FLOTANTE ================= */
+.chat-btn-float { position: fixed; bottom: 25px; right: 25px; background: var(--red); color: white; border: none; border-radius: 50px; padding: 15px 25px; font-size: 16px; font-weight: 800; cursor: pointer; box-shadow: 0 4px 15px rgba(230,25,25,0.4); z-index: 9999; display: flex; align-items: center; gap: 10px; transition: 0.3s; font-family: 'Barlow', sans-serif; }
+.chat-btn-float:hover { transform: scale(1.05); background: var(--red-hover); }
+.chat-window { position: fixed; bottom: 90px; right: 25px; width: 400px; height: 550px; background: white; border-radius: 12px; box-shadow: 0 10px 40px rgba(0,0,0,0.3); z-index: 9998; display: flex; flex-direction: column; overflow: hidden; border: 3px solid var(--red); transform: translateY(20px); opacity: 0; pointer-events: none; transition: all 0.3s ease; }
+.chat-window.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+.chat-header { background: var(--red); color: white; padding: 15px 20px; font-family: 'Barlow Condensed', sans-serif; font-size: 22px; display: flex; justify-content: space-between; align-items: center; text-transform: uppercase; }
+.chat-close { background: transparent; border: none; color: white; font-size: 20px; cursor: pointer; font-weight: bold; }
+.chat-body { flex: 1; padding: 20px; overflow-y: auto; background: #f4f4f5; display: flex; flex-direction: column; gap: 12px; }
+.chat-msg { max-width: 85%; padding: 12px 15px; border-radius: 8px; font-size: 14px; line-height: 1.5; word-wrap: break-word; }
+.msg-user { align-self: flex-end; background: #cbd5e1; color: #0f172a; border-bottom-right-radius: 2px; font-weight: 500;}
+.msg-ai { align-self: flex-start; background: white; border: 1px solid #e2e8f0; color: #334155; border-bottom-left-radius: 2px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+.chat-footer { padding: 15px; background: white; border-top: 1px solid #e2e8f0; display: flex; gap: 10px; }
+.chat-input { flex: 1; padding: 12px; border: 1px solid #cbd5e1; border-radius: 6px; font-family: inherit; resize: none; font-size: 14px;}
+.chat-input:focus { outline: none; border-color: var(--red); }
+
+/* ================= RESPONSIVE DESIGN ================= */
+@media (max-width: 768px) {
+    .header { flex-direction: column; align-items: center; gap: 15px; padding: 15px; }
+    .header-left { justify-content: center; width: 100%; text-align: center; }
+    .header-title { font-size: 22px; }
+    .nav-date { width: 100%; justify-content: space-between; }
+    .form-grid, .cmd-grid, .grid-op, .cmd-steps-container, .cmd-info-grid, .summary-actions { grid-template-columns: 1fr !important; gap: 15px; }
+    .camera-controls { grid-template-columns: 1fr; }
+    .input-group { flex-direction: column; align-items: stretch; }
+    .input-group .btn { width: 100%; }
+    .tabs-nav { padding: 0 10px; }
+    .tab-btn { padding: 12px 15px; font-size: 14px; }
+    .container { padding: 0 10px; }
+    .card { padding: 15px; margin-bottom: 15px; }
+    .cmd-box-top { flex-direction: column; align-items: flex-start; gap: 10px; }
+    .cmd-box-top .btn { width: 100%; }
+    .chat-window { width: 90%; right: 5%; bottom: 80px; }
+}
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <div class="header-title" id="main-header-title">PLATAFORMA DE GESTION DE HUNTER</div>
+  </div>
+  <div class="nav-date">
+    <div class="cloud-status"><div class="cloud-dot" id="cloud-dot"></div> <span id="cloud-text">Verificando...</span></div>
+    <span id="nav-date" style="margin-left: 10px; border-left: 1px solid rgba(255,255,255,0.3); padding-left: 15px;">--</span>
+    <button class="logout-btn" onclick="logout()" id="btn-logout" style="display:none;">Cerrar Sesión</button>
+  </div>
+</header>
+
+<div id="view-home" class="view active">
+  <div class="home-container">
+    <h1 style="font-family:'Barlow Condensed'; font-size:36px; color:var(--dark);">MÓDULOS DE OPERACIÓN</h1>
+    <p style="color:var(--text-muted); margin-top:10px;">Seleccione el módulo al que desea ingresar.</p>
+    
+    <div class="home-grid">
+      <div class="module-card" onclick="goLogin('disp')">
+        <div class="module-icon">📱</div>
+        <div class="module-title">Gestión de Dispositivos</div>
+      </div>
+      <div class="module-card" onclick="goLogin('enc')">
+        <div class="module-icon">📦</div>
+        <div class="module-title">Gestión de Encomiendas</div>
+      </div>
+      <div class="module-card" onclick="goLogin('cmd')">
+        <div class="module-icon">🛰️</div>
+        <div class="module-title">Gestión de Comandos</div>
+      </div>
+      <div class="module-card" onclick="goLogin('ext')">
+        <div class="module-icon">📷</div>
+        <div class="module-title">Equipos Externos</div>
+      </div>
+      <div class="module-card" onclick="goLogin('admin')">
+        <div class="module-icon">🔐</div>
+        <div class="module-title">Administrador</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="view-login" class="view">
+  <div class="login-box">
+    <h2 class="login-title" id="login-title">Acceso</h2>
+    <div class="form-group" id="login-tech-sel">
+      <label class="form-label">Técnico Operador</label>
+      <select class="form-input" id="log-user"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input type="password" class="form-input" id="log-pass" placeholder="Ingresa tu clave">
+    </div>
+    <p id="log-msg" class="form-msg err"></p>
+    <div style="display:flex; flex-direction: column; gap:10px; margin-top:20px;">
+      <button class="btn" style="width:100%" onclick="doLogin()">Ingresar</button>
+      <button class="btn btn-outline" style="width:100%" onclick="switchView('view-home')">Volver al Inicio</button>
+    </div>
+  </div>
+</div>
+
+<div id="view-disp" class="view">
+  <div class="tabs-nav">
+    <button class="tab-btn t-disp active" onclick="openAppTab('t-disp','tab-oper')">Panel de operaciones</button>
+    <button class="tab-btn t-disp" onclick="openAppTab('t-disp','tab-in')">Historial de entradas</button>
+    <button class="tab-btn t-disp" onclick="openAppTab('t-disp','tab-out')">Historial de salidas</button>
+    <button class="tab-btn t-disp" onclick="openAppTab('t-disp','tab-cat')">Catálogos de equipos</button>
+  </div>
+  <div class="container">
+    <div id="tab-oper" class="tab-content active">
+      <div class="grid-op">
+        <div class="card card-red" style="height: fit-content;">
+          <div class="card-title">Registrar Movimiento de Equipo</div>
+          <div class="form-grid">
+            <div class="form-group"><label class="form-label">Tipo de Movimiento</label><select class="form-input" id="rm-tipo"><option value="in">INGRESO</option><option value="out">SALIDA</option></select></div>
+            <div class="form-group"><label class="form-label">Modelo del Dispositivo</label><select class="form-input" id="rm-prod"></select></div>
+            <div class="form-group"><label class="form-label">Cantidad</label><input type="number" class="form-input" id="rm-qty" value="1" min="1"></div>
+            <div class="form-group"><label class="form-label">Técnico</label><input type="text" class="form-input" id="rm-tech" readonly></div>
+          </div>
+          <button class="btn" style="width:100%;margin-top:15px; font-size:16px; padding:12px;" onclick="regMov()">Procesar Movimiento</button>
+          <p id="rm-msg" class="form-msg" style="text-align:center; font-weight:600;"></p>
+        </div>
+        <div class="col-charts">
+          <div class="card"><div class="card-title" style="justify-content:center; font-size:18px;">Estado General de Inventario</div><div style="height:220px; display:flex; justify-content:center;"><canvas id="chartInv"></canvas></div></div>
+          <div class="card"><div class="card-title" style="justify-content:center; font-size:18px; color:var(--red);">Stock por Modelo</div><div style="height:220px; display:flex; justify-content:center; width:100%;"><canvas id="chartModels"></canvas></div></div>
+        </div>
+      </div>
+    </div>
+    <div id="tab-in" class="tab-content"><div class="card"><div class="card-title" style="color:var(--green);">Historial de Entradas</div><table class="table"><thead><tr><th>Fecha y Hora</th><th>Código</th><th>Dispositivo</th><th class="td-num">Cant.</th><th>Técnico</th><th style="text-align:right">Acciones</th></tr></thead><tbody id="in-table"></tbody></table></div></div>
+    <div id="tab-out" class="tab-content"><div class="card"><div class="card-title" style="color:var(--red);">Historial de Salidas</div><table class="table"><thead><tr><th>Fecha y Hora</th><th>Código</th><th>Dispositivo</th><th class="td-num">Cant.</th><th>Técnico</th><th style="text-align:right">Acciones</th></tr></thead><tbody id="out-table"></tbody></table></div></div>
+    <div id="tab-cat" class="tab-content"><div class="card card-red"><div class="card-title">Catálogos de equipos<button class="btn" onclick="openModal('modal-prod')">+ Agregar Nuevo Modelo</button></div><table class="table"><thead><tr><th>Código Interno</th><th>Dispositivo / Modelo</th><th class="td-num">Stock Total</th><th>Indicador</th><th style="text-align:right">Acciones</th></tr></thead><tbody id="cat-table"></tbody></table></div></div>
+  </div>
+</div>
+
+<div id="view-enc" class="view">
+  <div class="tabs-nav">
+    <button class="tab-btn t-enc active" onclick="openAppTab('t-enc','tab-enc-oper')">Panel de Envíos</button>
+    <button class="tab-btn t-enc" onclick="openAppTab('t-enc','tab-enc-hist')">Historial de Encomiendas</button>
+  </div>
+  <div class="container">
+    <div id="tab-enc-oper" class="tab-content active">
+      <div class="card card-red">
+        <div class="card-title">Registrar Nueva Encomienda a Provincia</div>
+        <div class="form-grid">
+          <div class="form-group"><label class="form-label">Quién lo envía</label><input type="text" class="form-input" id="enc-sender" readonly></div>
+          <div class="form-group"><label class="form-label">Destinatario (A quién llegará)</label><input type="text" class="form-input" id="enc-receiver" placeholder="Escribe el nombre del destinatario..."></div>
+          <div class="form-group"><label class="form-label">Lugar de Destino (Ciudad / Región)</label><input type="text" class="form-input" id="enc-dest" placeholder="Ej: Arequipa / Cusco / Trujillo"></div>
+          <div class="form-group"><label class="form-label">Empresa de Envío (Courier)</label><input type="text" class="form-input" id="enc-courier" placeholder="Ej: Olva, Shalom, Marvisur..."></div>
+          <div class="form-group"><label class="form-label">Fecha de Envío</label><input type="date" class="form-input" id="enc-date"></div>
+          <div class="form-group" style="grid-column: 1 / -1;"><label class="form-label">Productos (Presiona ENTER para añadir un punto nuevo)</label><textarea class="form-input" id="enc-items" rows="4" style="resize:vertical;" placeholder="• "></textarea></div>
+        </div>
+        <button class="btn" style="width:100%;margin-top:15px; font-size:16px; padding:12px;" onclick="regEnc()">Registrar Encomienda</button>
+        <p id="enc-msg" class="form-msg" style="text-align:center; font-weight:600;"></p>
+      </div>
+    </div>
+    <div id="tab-enc-hist" class="tab-content">
+      <div class="card">
+        <div class="card-title">Historial de Encomiendas</div>
+        <table class="table"><thead><tr><th>Fecha</th><th>Emisor</th><th>Destinatario</th><th>Destino (Lugar)</th><th>Empresa</th><th>Productos Enviados</th><th style="text-align:right">Acciones</th></tr></thead><tbody id="enc-table-hist"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="view-cmd" class="view">
+  <div class="tabs-nav">
+    <button class="tab-btn t-cmd active" onclick="openAppTab('t-cmd','tab-cmd-search')">Buscador de Comandos</button>
+    <button class="tab-btn t-cmd" onclick="promptAdminCommandTab()">Administración de Comandos 🔒</button>
+  </div>
+  <div class="container">
+    <div id="tab-cmd-search" class="tab-content active">
+      <div class="cmd-front-panel">
+        <div class="cmd-steps-container">
+          <div class="cmd-step"><span class="step-num">01</span><label>MARCA</label><select class="form-input" id="c-marca" onchange="loadModelos()" style="border:none; border-bottom:2px solid var(--red); border-radius:0; padding:5px 0; background:transparent; font-weight:600; color:var(--dark);"></select></div>
+          <div class="cmd-step"><span class="step-num">02</span><label>MODELO</label><select class="form-input" id="c-modelo" onchange="loadAcciones()" disabled style="border:none; border-bottom:2px solid var(--red); border-radius:0; padding:5px 0; background:transparent; font-weight:600; color:var(--dark);"></select></div>
+          <div class="cmd-step"><span class="step-num">03</span><label>ACCIÓN</label><select class="form-input" id="c-accion" onchange="showCommand()" disabled style="border:none; border-bottom:2px solid var(--red); border-radius:0; padding:5px 0; background:transparent; font-weight:600; color:var(--dark);"></select></div>
+        </div>
+      </div>
+      <div class="welcome-cmd" id="cmd-welcome"><h2>CENTRO DE COMANDOS GPS</h2><p>Selecciona una <strong>marca</strong>, <strong>modelo</strong> y <strong>acción</strong> en el panel superior para obtener el comando.</p></div>
+      
+      <div class="command-section" id="cmd-result-area" style="display:none;">
+          <div class="cmd-result-card">
+              <div class="cmd-breadcrumb" id="cmd-breadcrumb"></div>
+              <div class="cmd-header-area"><div><h3 id="res-title"></h3><p id="res-desc">Comando oficial de configuración</p></div><span class="badge badge-red" id="res-badge" style="font-size:16px;"></span></div>
+              
+              <div class="cmd-box-area">
+                  <div class="cmd-box-top"><span>Comando base a enviar</span><button class="btn" onclick="copyCmd()">COPIAR BASE</button></div>
+                  <div class="cmd-code-display" id="res-cmd"></div>
+              </div>
+              
+              <div class="cmd-info-grid">
+                  <div class="info-card"><h4 style="color:var(--green); margin-bottom:10px; font-size:14px;">Respuesta Esperada</h4><code class="resp-box" id="res-expected"></code></div>
+                  <div class="info-card"><h4 style="color:var(--orange); margin-bottom:10px; font-size:14px;">Parámetros / Notas</h4><div class="notes-box" id="res-params"></div></div>
+              </div>
+
+              <div style="padding: 0 25px 25px 25px; background: #fdfdfd;">
+                  <div class="info-card" style="border: 1.5px solid var(--red);">
+                      <h4 style="color:var(--red); margin-bottom:5px; font-size:14px; text-transform:uppercase;">📝 Crea / Edita tu propio comando</h4>
+                      <p style="font-size:12px; color:var(--text-muted); margin-bottom:15px;">Modifica los parámetros del comando a continuación antes de enviarlo (Ej. cambia la IP, APN o Clave).</p>
+                      <div class="input-group">
+                          <input type="text" id="res-cmd-editable" class="form-input" style="font-family:monospace; font-size:16px; color:var(--dark); font-weight:700;">
+                          <button class="btn" style="background:var(--red);" onclick="copyEditableCmd()">COPIAR MI VERSIÓN</button>
+                      </div>
+                  </div>
+              </div>
+          </div>
+      </div>
+    </div>
+    
+    <div id="tab-cmd-admin" class="tab-content">
+      <div class="card card-red">
+        <div class="card-title">Administrar Repositorio 
+            <div style="display:flex; flex-wrap:wrap; gap:10px;">
+                <button class="btn" onclick="openModal('modal-c-marca')">+ Marca</button>
+                <button class="btn" onclick="openCmdModal('modelo')">+ Modelo</button>
+                <button class="btn" onclick="openCmdModal('comando')">+ Comando</button>
+            </div>
+        </div>
+        <div class="cmd-grid">
+          <div class="form-group"><label class="form-label">Filtro Marca</label><select class="form-input" id="adm-c-marca" onchange="renderAdminCommands()"></select></div>
+          <div class="form-group"><label class="form-label">Filtro Modelo</label><select class="form-input" id="adm-c-modelo" onchange="renderAdminCommands()"></select></div>
+        </div>
+        <ul class="admin-cmd-list" id="admin-cmd-list"></ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="view-ext" class="view">
+  <div class="tabs-nav">
+      <button class="tab-btn t-ext active" onclick="openAppTab('t-ext','tab-ext-reg')">Registro de Equipos</button>
+      <button class="tab-btn t-ext" onclick="promptExtAdminTab('tab-ext-hist')">Historial General 🔒</button>
+      <button class="tab-btn t-ext" onclick="promptExtAdminTab('tab-ext-mod')">Gestión de Modelos 🔒</button>
+  </div>
+  
+  <div class="container">
+      <div id="tab-ext-reg" class="tab-content active">
+          <div class="card card-red">
+              <div class="form-group" style="background: #eff6ff; padding: 15px; border-radius: 8px; border: 1px solid #bfdbfe;">
+                  <label class="form-label" style="color: var(--red);">Motivo del Registro</label>
+                  <select id="ext-motivo" class="form-input" style="border-color: #93c5fd;">
+                      <option value="">-- Seleccione un motivo --</option>
+                      <option value="Devolución de Equipos">Devolución de Equipos</option>
+                      <option value="Inventario Mensual">Inventario Mensual</option>
+                  </select>
+              </div>
+              <div class="form-group">
+                  <label class="form-label">Técnico Operador</label>
+                  <input type="text" id="ext-tech" class="form-input" readonly>
+              </div>
+              <div class="form-group">
+                  <label class="form-label">Modelo de Equipo</label>
+                  <select id="ext-model" class="form-input">
+                      </select>
+              </div>
+
+              <div class="form-group" style="margin-top:25px;">
+                  <label class="form-label">Captura de Códigos (Requiere completar lo anterior)</label>
+                  <div class="camera-controls">
+                      <p>Enfoca bien el código. Puedes tomar foto o subirla de tu galería.</p>
+                      <button class="btn btn-outline" onclick="ext_abrirCamara()">📸 Tomar Foto</button>
+                      <button class="btn btn-outline" onclick="ext_abrirGaleria()">📁 Subir Foto</button>
+                      
+                      <input type="file" id="ext-camera-input" accept="image/*" capture="environment" style="display:none;" onchange="ext_scanImage(event)">
+                      <input type="file" id="ext-file-input" accept="image/*" style="display:none;" onchange="ext_scanImage(event)">
+                  </div>
+                  <div class="input-group">
+                      <input type="text" id="ext-code-manual" class="form-input" placeholder="O escribe el código..." onkeypress="if(event.key === 'Enter') ext_agregarCodigoManual()">
+                      <button class="btn" onclick="ext_agregarCodigoManual()">➕ Añadir</button>
+                  </div>
+                  <p id="ext-scan-status" style="font-size: 14px; color: var(--red); font-weight: 700; text-align: center; min-height: 20px; margin-top:5px;"></p>
+                  <div id="ext-scanner-hidden" style="display: none;"></div>
+
+                  <div class="codes-cart">
+                      <h4>Códigos Listados <span class="badge-count" id="ext-badge-count" style="background:var(--red); padding:2px 8px; border-radius:12px; color:#fff;">0</span></h4>
+                      <ul class="ext-list-group" id="ext-lista-codigos">
+                          <li style="color: var(--text-muted); font-size: 13px; justify-content: center; background: transparent; border: none;">Aún no hay códigos agregados.</li>
+                      </ul>
+                  </div>
+              </div>
+              <button class="btn" style="width: 100%; padding: 14px; font-size: 16px;" onclick="ext_mostrarResumenFinal()">Generar Resumen Final</button>
+
+              <div class="summary-box" id="ext-summary-box">
+                  <h3 style="color: #166534; font-size:18px; margin-bottom:15px;">✅ Registro Finalizado y Guardado</h3>
+                  <pre class="ext-pre" id="ext-summary-text"></pre>
+                  <div class="summary-actions">
+                      <button class="btn btn-success" onclick="ext_copiarResumen()">📋 Copiar Texto</button>
+                      <button class="btn" style="background:#2563eb;" onclick="ext_enviarCorreo()">📧 Enviar por Correo</button>
+                  </div>
+              </div>
+          </div>
+      </div>
+
+      <div id="tab-ext-hist" class="tab-content">
+          <div class="card">
+              <div class="card-title">Historial General de Registros Externos</div>
+              <p style="color: var(--text-muted); font-size: 13px; margin-bottom: 15px;">Todos los registros generados por los técnicos en este módulo se guardan aquí.</p>
+              <ul class="ext-list-group" id="ext-history-list-ul"></ul>
+          </div>
+      </div>
+
+      <div id="tab-ext-mod" class="tab-content">
+          <div class="card card-red">
+              <div class="card-title">Catálogo de Modelos Externos</div>
+              <div class="form-group">
+                  <div class="input-group">
+                      <input type="text" id="ext-new-model-input" class="form-input" placeholder="Ej: GPS Coban 303G" onkeypress="if(event.key === 'Enter') ext_agregarModelo()">
+                      <button class="btn" onclick="ext_agregarModelo()">Guardar</button>
+                  </div>
+              </div>
+              <ul class="ext-list-group" id="ext-model-list-ul" style="margin-top:20px;"></ul>
+          </div>
+      </div>
+  </div>
+</div>
+
+<div id="view-admin" class="view">
+  <div class="tabs-nav">
+    <button class="tab-btn t-adm active" onclick="openAppTab('t-adm','tab-adm-tech')">Técnicos y Accesos</button>
+    <button class="tab-btn t-adm" onclick="openAppTab('t-adm','tab-adm-backup')">Descargar Backup 💾</button>
+  </div>
+  <div class="container">
+    <div id="tab-adm-tech" class="tab-content active">
+      <div class="card card-red">
+        <div class="card-title">Administración de Técnicos y Accesos <button class="btn" onclick="openModal('modal-tech')">+ Nuevo Técnico</button></div>
+        <p style="margin-bottom:20px; color:var(--text-muted); font-size:14px;">Gestiona el personal y los permisos que tienen para ingresar a cada módulo.</p>
+        <table class="table">
+          <thead><tr><th>ID/DNI</th><th>Nombre</th><th>Área</th><th>Clave</th><th>Permisos Módulos</th><th style="text-align:right">Acciones</th></tr></thead>
+          <tbody id="admin-tech-table"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="tab-adm-backup" class="tab-content">
+      <div class="card card-red">
+        <div class="card-title">Copia de Seguridad (Backup)</div>
+        <p style="margin-bottom:20px; color:var(--text-muted); font-size:14px;">Descarga toda la información actual (dispositivos, movimientos, encomiendas, comandos y técnicos) en un archivo seguro.</p>
+        <div style="background: #f0fdf4; padding: 30px; border: 2px dashed #16a34a; border-radius: 8px; text-align: center;">
+            <h3 style="color: #166534; margin-bottom: 10px;">Respaldar Base de Datos</h3>
+            <p style="font-size: 14px; color: #166534; margin-bottom: 20px;">Guarda este archivo en tu computadora todos los días al finalizar el turno.</p>
+            <button class="btn" style="background: #16a34a; font-size: 18px; padding: 15px 30px; font-weight: bold; box-shadow: 0 4px 15px rgba(22, 163, 74, 0.3);" onclick="downloadBackup()">📥 DESCARGAR BACKUP AHORA</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="modal-delete"><div class="modal-box" style="border-top-color:var(--red);"><h3 class="modal-title" style="color:var(--red);">Confirmar Eliminación</h3><p style="font-size:14px; margin-bottom:15px;" id="del-desc"></p><input type="hidden" id="del-type"><input type="hidden" id="del-idx"><div class="form-group"><label class="form-label" style="color:var(--red);">Contraseña Autorizada</label><input type="password" class="form-input" id="del-pass" placeholder="Ingresa la contraseña"></div><p id="del-msg" class="form-msg"></p><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-delete')">Cancelar</button><button class="btn" style="background-color:var(--red);" onclick="confirmDelete()">Sí, Eliminar</button></div></div></div>
+<div class="modal" id="modal-ext-detail"><div class="modal-box" style="border-top-color:var(--green);"><h3 class="modal-title" style="color:var(--green);">📄 Detalle del Registro</h3><pre class="ext-pre" id="ext-detail-text"></pre><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-ext-detail')">Cerrar</button><button class="btn" style="background:var(--green);" onclick="ext_copiarDetalle()">📋 Copiar Texto</button></div></div></div>
+<div class="modal" id="modal-prod"><div class="modal-box"><h3 class="modal-title">Nuevo Equipo (Inv)</h3><div class="form-group"><label class="form-label">Código</label><input type="text" class="form-input" id="np-cod"></div><div class="form-group"><label class="form-label">Modelo</label><input type="text" class="form-input" id="np-nom"></div><div class="form-group"><label class="form-label">Stock</label><input type="number" class="form-input" id="np-stk" value="0" min="0"></div><p id="np-msg" class="form-msg"></p><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-prod')">Cancelar</button><button class="btn" onclick="addProduct()">Guardar</button></div></div></div>
+<div class="modal" id="modal-edit-prod"><div class="modal-box"><h3 class="modal-title">Editar Equipo (Inv)</h3><input type="hidden" id="ep-idx"><div class="form-group"><label class="form-label">Código</label><input type="text" class="form-input" id="ep-cod"></div><div class="form-group"><label class="form-label">Modelo</label><input type="text" class="form-input" id="ep-nom"></div><div class="form-group"><label class="form-label">Stock</label><input type="number" class="form-input" id="ep-stk" min="0"></div><div class="form-group"><label class="form-label" style="color:var(--red);">Clave Admin</label><input type="password" class="form-input" id="ep-pass"></div><p id="ep-msg" class="form-msg"></p><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-edit-prod')">Cancelar</button><button class="btn" onclick="saveEdit()">Aplicar</button></div></div></div>
+<div class="modal" id="modal-tech"><div class="modal-box"><h3 class="modal-title">Registrar Técnico</h3><div class="form-group"><label class="form-label">ID o DNI</label><input type="text" class="form-input" id="nt-id"></div><div class="form-group"><label class="form-label">Nombre</label><input type="text" class="form-input" id="nt-nom"></div><div class="form-group"><label class="form-label">Área</label><input type="text" class="form-input" id="nt-obs"></div><div class="form-group"><label class="form-label">Permisos de Acceso</label><div class="perms-grid" id="nt-perms"><label class="perm-label"><input type="checkbox" value="disp" checked> Dispositivos</label><label class="perm-label"><input type="checkbox" value="enc" checked> Encomiendas</label><label class="perm-label"><input type="checkbox" value="cmd" checked> Comandos GPS</label><label class="perm-label"><input type="checkbox" value="ext" checked> Equipos Ext.</label></div></div><p id="nt-msg" class="form-msg"></p><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-tech')">Cancelar</button><button class="btn" onclick="addTech()">Guardar</button></div></div></div>
+<div class="modal" id="modal-edit-tech"><div class="modal-box"><h3 class="modal-title">Editar Técnico</h3><input type="hidden" id="et-idx"><div class="form-group"><label class="form-label">ID o DNI</label><input type="text" class="form-input" id="et-id"></div><div class="form-group"><label class="form-label">Nombre</label><input type="text" class="form-input" id="et-nom"></div><div class="form-group"><label class="form-label">Área</label><input type="text" class="form-input" id="et-obs"></div><div class="form-group"><label class="form-label">Permisos de Acceso</label><div class="perms-grid" id="et-perms"><label class="perm-label"><input type="checkbox" value="disp"> Dispositivos</label><label class="perm-label"><input type="checkbox" value="enc"> Encomiendas</label><label class="perm-label"><input type="checkbox" value="cmd"> Comandos GPS</label><label class="perm-label"><input type="checkbox" value="ext"> Equipos Ext.</label></div></div><div class="form-group"><label class="form-label" style="color:var(--red);">Clave Admin</label><input type="password" class="form-input" id="et-pass" placeholder="Clave Maestra"></div><p id="et-msg" class="form-msg"></p><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-edit-tech')">Cancelar</button><button class="btn" onclick="saveEditTech()">Aplicar</button></div></div></div>
+<div class="modal" id="modal-setpass"><div class="modal-box"><h3 class="modal-title">Asignar Clave Operativa</h3><input type="hidden" id="sp-idx"><div class="form-group"><label class="form-label">Técnico</label><input type="text" class="form-input" id="sp-nom" readonly></div><div class="form-group"><label class="form-label">Nueva Contraseña</label><input type="password" class="form-input" id="sp-pass"></div><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-setpass')">Cancelar</button><button class="btn" onclick="saveTechPass()">Asignar</button></div></div></div>
+<div class="modal" id="modal-c-marca"><div class="modal-box"><h3 class="modal-title">Nueva Marca</h3><input type="hidden" id="mc-m-id"><div class="form-group"><label class="form-label">Nombre</label><input type="text" class="form-input" id="mc-m-nom"></div><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-c-marca')">Cancelar</button><button class="btn" onclick="saveCmdMarca()">Guardar</button></div></div></div>
+<div class="modal" id="modal-c-modelo"><div class="modal-box"><h3 class="modal-title">Nuevo Modelo</h3><input type="hidden" id="mc-mo-id"><div class="form-group"><label class="form-label">Marca</label><select class="form-input" id="mc-mo-marca"></select></div><div class="form-group"><label class="form-label">Modelo</label><input type="text" class="form-input" id="mc-mo-nom"></div><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-c-modelo')">Cancelar</button><button class="btn" onclick="saveCmdModelo()">Guardar</button></div></div></div>
+<div class="modal" id="modal-c-comando"><div class="modal-box"><h3 class="modal-title">Nuevo Comando</h3><input type="hidden" id="mc-c-id"><div class="form-group"><label class="form-label">Modelo</label><select class="form-input" id="mc-c-modelo"></select></div><div class="form-group"><label class="form-label">Acción</label><input type="text" class="form-input" id="mc-c-acc"></div><div class="form-group"><label class="form-label">SMS</label><input type="text" class="form-input" id="mc-c-cmd"></div><div class="form-group"><label class="form-label">Respuesta</label><input type="text" class="form-input" id="mc-c-res"></div><div class="form-group"><label class="form-label">Notas</label><textarea class="form-input" id="mc-c-par" rows="2"></textarea></div><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-c-comando')">Cancelar</button><button class="btn" onclick="saveCmdComando()">Guardar</button></div></div></div>
+<div class="modal" id="modal-edit-cmd"><div class="modal-box"><h3 class="modal-title">Editar Comando</h3><input type="hidden" id="ec-mIdx"><input type="hidden" id="ec-moIdx"><input type="hidden" id="ec-cIdx"><div class="form-group"><label class="form-label">Acción</label><input type="text" class="form-input" id="ec-acc"></div><div class="form-group"><label class="form-label">SMS</label><input type="text" class="form-input" id="ec-cmd"></div><div class="form-group"><label class="form-label">Respuesta</label><input type="text" class="form-input" id="ec-res"></div><div class="form-group"><label class="form-label">Notas</label><textarea class="form-input" id="ec-par" rows="2"></textarea></div><div class="form-group"><label class="form-label" style="color:var(--red);">Clave Admin</label><input type="password" class="form-input" id="ec-pass"></div><p id="ec-msg" class="form-msg"></p><div class="modal-actions"><button class="btn btn-outline" onclick="closeModalCustom('modal-edit-cmd')">Cancelar</button><button class="btn" onclick="saveEditCmd()">Aplicar</button></div></div></div>
+
+<button class="chat-btn-float" onclick="toggleChat()">
+    🤖 IA Assistant
+    <div id="ia-status-dot" class="cloud-dot offline" style="margin-left: 8px;"></div>
+</button>
+
+<div class="chat-window" id="chatbot-window">
+    <div class="chat-header">
+        <span>🤖 Asistente Técnico <small id="ia-status-text" style="font-size:12px; color:#fca5a5; margin-left:5px;">(Offline)</small></span>
+        <button class="chat-close" onclick="toggleChat()">X</button>
+    </div>
+    <div class="chat-body" id="chat-body">
+        <div class="chat-msg msg-ai">¡Hola! Soy tu IA local. Cuando mi indicador esté en verde (Online), podrás hacerme consultas técnicas o pedirme redactar texto.</div>
+    </div>
+    <div class="chat-footer">
+        <textarea id="chat-input-text" class="chat-input" rows="2" placeholder="Ej: Redacta un informe sobre..." onkeypress="if(event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); enviarMsgIA(); }"></textarea>
+        <button class="btn" style="padding: 10px 15px;" onclick="enviarMsgIA()">Enviar</button>
+    </div>
+</div>
+
+<script>
+// ================= FUNCION ROBUSTA PARA COPIAR AL PORTAPAPELES =================
+function copyTextToClipboard(text, successMsg) {
+    const textArea = document.createElement("textarea");
+    textArea.value = text;
+    textArea.style.position = "fixed";
+    textArea.style.left = "-999999px";
+    textArea.style.top = "-999999px";
+    document.body.appendChild(textArea);
+    textArea.focus();
+    textArea.select();
+    try {
+        const successful = document.execCommand('copy');
+        if(successful) alert(successMsg || "¡Copiado!");
+        else alert("Error al copiar. Tu navegador bloquea esta acción.");
+    } catch (err) {
+        alert("Error al copiar: " + err);
+    }
+    document.body.removeChild(textArea);
+}
+
+// ================= CONFIGURACIÓN FIREBASE =================
+try {
+    const firebaseConfig = {
+      apiKey: "AIzaSyB_N5uhlVWi362SqSMjE-wkVk15xlfLAog",
+      authDomain: "plataforma-hunter.firebaseapp.com",
+      databaseURL: "https://plataforma-hunter-default-rtdb.firebaseio.com",
+      projectId: "plataforma-hunter",
+      storageBucket: "plataforma-hunter.firebasestorage.app",
+      messagingSenderId: "96136553006",
+      appId: "1:96136553006:web:5e82bd6c5783111b36b5bf"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const db = firebase.database();
+
+    let localDB = { inv: [], mov: [], tech: [], enc: [], cmd: [], ext_mod: [], ext_hist: [] };
+
+    const connectedRef = db.ref('.info/connected');
+    connectedRef.on('value', (snap) => {
+      const dot = document.getElementById('cloud-dot'); const txt = document.getElementById('cloud-text');
+      if (snap.val() === true) { dot.className = 'cloud-dot online'; txt.innerHTML = '<span class="text-online">Conexión: Activada</span>'; } 
+      else { dot.className = 'cloud-dot offline'; txt.innerHTML = '<span class="text-offline">Desconectado</span>'; }
+    });
+
+    db.ref('hunter_seguro_2026/plataforma').on('value', (snap) => {
+      const data = snap.val() || {};
+      localDB.inv = data.inv || [];
+      localDB.mov = data.mov || [];
+      localDB.tech = data.tech || [];
+      localDB.enc = data.enc || [];
+      localDB.cmd = data.cmd || [];
+      localDB.ext_mod = data.ext_mod || ["GV58LAU", "FMB920"];
+      localDB.ext_hist = data.ext_hist || [];
+      
+      if(!document.getElementById('view-home').classList.contains('active') && !document.getElementById('view-login').classList.contains('active')) {
+        updateAllViews(); updateCmdViews(); ext_renderAll();
+      }
+    }, (error) => {
+      console.error("Firebase Error:", error);
+      alert("⚠️ ALERTA DE SEGURIDAD FIREBASE: La base de datos rechazó la conexión.");
+      document.getElementById('cloud-text').innerHTML = '<span class="text-offline" style="color:var(--red)">Bloqueo de Reglas</span>';
+    });
+
+    function gI(){ return localDB.inv; } function sI(d){ db.ref('hunter_seguro_2026/plataforma/inv').set(d); }
+    function gM(){ return localDB.mov; } function sM(d){ db.ref('hunter_seguro_2026/plataforma/mov').set(d); }
+    function gT(){ return localDB.tech; } function sT(d){ db.ref('hunter_seguro_2026/plataforma/tech').set(d); }
+    function gE(){ return localDB.enc; } function sE(d){ db.ref('hunter_seguro_2026/plataforma/enc').set(d); }
+    function gC(){ return localDB.cmd; } function sC(d){ db.ref('hunter_seguro_2026/plataforma/cmd').set(d); }
+    function gExtM(){ return localDB.ext_mod; } function sExtM(d){ db.ref('hunter_seguro_2026/plataforma/ext_mod').set(d); }
+    function gExtH(){ return localDB.ext_hist; } function sExtH(d){ db.ref('hunter_seguro_2026/plataforma/ext_hist').set(d); }
+
+    // ================= NAVEGACIÓN Y LOGIN =================
+    let currentModuleTarget = ''; let loggedInTechName = '';
+
+    function switchView(viewId) {
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      document.getElementById(viewId).classList.add('active');
+      const ht = document.getElementById('main-header-title'); const bl = document.getElementById('btn-logout');
+      
+      if(viewId === 'view-home') { ht.innerText = 'PLATAFORMA DE GESTION DE HUNTER'; bl.style.display = 'none'; }
+      else {
+        bl.style.display = 'block';
+        if(viewId === 'view-disp') { ht.innerText = 'Gestión de Dispositivos'; updateAllViews(); setTimeout(updateCharts, 150); }
+        else if(viewId === 'view-enc') { ht.innerText = 'Gestión de Encomiendas'; updateAllViews(); initEncItemsArea(); }
+        else if(viewId === 'view-cmd') { ht.innerText = 'Centro de Comandos GPS'; updateCmdViews(); }
+        else if(viewId === 'view-admin') { ht.innerText = 'Administración General'; updateAllViews(); }
+        else if(viewId === 'view-ext') { ht.innerText = 'Gestión de Equipos Externos'; ext_renderAll(); document.getElementById('ext-tech').value = loggedInTechName; }
+      }
+    }
+    window.switchView = switchView; 
+
+    function openAppTab(groupClass, tabId) {
+      document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+      document.querySelectorAll('.'+groupClass).forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active'); event.currentTarget.classList.add('active');
+    }
+    window.openAppTab = openAppTab;
+
+    function logout() { loggedInTechName = ''; switchView('view-home'); }
+    window.logout = logout;
+
+    function goLogin(target) {
+      currentModuleTarget = target;
+      document.getElementById('log-pass').value = ''; document.getElementById('log-msg').textContent = '';
+      if(target === 'admin') {
+        document.getElementById('login-tech-sel').style.display = 'none';
+        document.getElementById('login-title').innerText = 'Acceso Administrador';
+      } else {
+        document.getElementById('login-tech-sel').style.display = 'block';
+        document.getElementById('login-title').innerText = 'Acceso a Módulo';
+        const t = gT(); const sel = document.getElementById('log-user');
+        if(t.length === 0) sel.innerHTML = '<option value="">No hay técnicos registrados</option>';
+        else sel.innerHTML = t.map(x => `<option value="${x.id}">${x.nombre}</option>`).join('');
+      }
+      switchView('view-login');
+    }
+    window.goLogin = goLogin;
+
+    function doLogin() {
+      const pass = document.getElementById('log-pass').value; const msg = document.getElementById('log-msg');
+      if(currentModuleTarget === 'admin') {
+        if (btoa(pass) === 'VGFrZXNoeTEyMy0=') switchView('view-admin'); else msg.textContent = 'Clave incorrecta.';
+      } else {
+        const techId = document.getElementById('log-user').value; if(!techId) return;
+        const t = gT().find(x => x.id === techId);
+        if(t && t.pass === pass) {
+          let perms = t.perms || ['disp','enc','cmd','ext']; 
+          if(!perms.includes(currentModuleTarget)) { msg.textContent = 'Tu usuario no tiene autorización para este módulo.'; return; }
+          loggedInTechName = t.nombre; switchView('view-'+currentModuleTarget);
+        } else msg.textContent = 'Clave incorrecta o sin asignar.';
+      }
+    }
+    window.doLogin = doLogin;
+
+    // ================= UTILIDADES DE MODAL =================
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    window.openModal = openModal;
+    function closeModalCustom(id) { document.getElementById(id).classList.remove('open'); }
+    window.closeModalCustom = closeModalCustom;
+
+    function promptAdminCommandTab() {
+      const p = prompt("Clave Maestra para Editar Comandos:");
+      if(p && btoa(p) === 'VGFrZXNoeTEyMy0=') openAppTab('t-cmd','tab-cmd-admin'); else alert("Acceso denegado");
+    }
+    window.promptAdminCommandTab = promptAdminCommandTab;
+
+    function promptExtAdminTab(tabId) {
+      const p = prompt("Clave Maestra para Historial y Modelos:");
+      if(p && btoa(p) === 'VGFrZXNoeTEyMy0=') openAppTab('t-ext', tabId); else alert("Acceso denegado");
+    }
+    window.promptExtAdminTab = promptExtAdminTab;
+
+    // ================= ADMIN TÉCNICOS =================
+    function renderAdminTechs(){
+      const t = gT();
+      document.getElementById('admin-tech-table').innerHTML = t.map((x, idx) => {
+        let p = x.perms || ['disp','enc','cmd','ext'];
+        let pLabels = p.map(pm => pm==='disp'?'Disp':pm==='enc'?'Enc':pm==='cmd'?'Cmd':pm==='ext'?'Ext':'').join(', ');
+        return `<tr><td class="td-cod">${x.id}</td><td style="font-weight:600">${x.nombre}</td><td>${x.obs||'-'}</td><td>${x.pass?'<span class="badge badge-green">Asignada</span>':'<span class="badge badge-red">Falta</span>'}</td><td style="font-size:12px; color:var(--text-muted);">${pLabels}</td><td style="text-align:right"><button class="btn btn-outline" onclick="openEditTechModal(${idx})">Editar</button> <button class="btn btn-outline" onclick="openSetPassModal(${idx})">Clave</button> <button class="btn btn-outline btn-delete" onclick="promptDelete('tech', ${idx}, 'el técnico ${x.nombre}')">X</button></td></tr>`;
+      }).join('') || `<tr><td colspan="6" class="empty">No hay técnicos.</td></tr>`;
+    }
+    window.renderAdminTechs = renderAdminTechs;
+
+    function getCheckedValues(containerId) { return Array.from(document.querySelectorAll(`#${containerId} input:checked`)).map(cb => cb.value); }
+    function setCheckedValues(containerId, valuesArr) { document.querySelectorAll(`#${containerId} input`).forEach(cb => { cb.checked = valuesArr.includes(cb.value); }); }
+
+    function addTech() {
+      const id=document.getElementById('nt-id').value.toUpperCase(), nom=document.getElementById('nt-nom').value, obs=document.getElementById('nt-obs').value;
+      let perms = getCheckedValues('nt-perms');
+      if(!id||!nom) return; const t=gT(); if(t.find(x=>x.id===id)) return;
+      t.push({id, nombre:nom, obs, pass:'', perms}); sT(t); 
+      closeModalCustom('modal-tech'); updateAllViews();
+    }
+    window.addTech = addTech;
+
+    function openEditTechModal(idx) {
+      const x = gT()[idx]; document.getElementById('et-idx').value=idx; document.getElementById('et-id').value=x.id; document.getElementById('et-nom').value=x.nombre; document.getElementById('et-obs').value=x.obs||''; document.getElementById('et-pass').value='';
+      setCheckedValues('et-perms', x.perms || ['disp','enc','cmd','ext']); openModal('modal-edit-tech');
+    }
+    window.openEditTechModal = openEditTechModal;
+
+    function saveEditTech() {
+      if(btoa(document.getElementById('et-pass').value) !== 'VGFrZXNoeTEyMy0=') return alert("Clave de Admin Incorrecta");
+      const idx=document.getElementById('et-idx').value, id=document.getElementById('et-id').value.toUpperCase(), nom=document.getElementById('et-nom').value, obs=document.getElementById('et-obs').value;
+      const t = gT(); t[idx].id=id; t[idx].nombre=nom; t[idx].obs=obs; t[idx].perms = getCheckedValues('et-perms'); sT(t); closeModalCustom('modal-edit-tech'); updateAllViews();
+    }
+    window.saveEditTech = saveEditTech;
+
+    function openSetPassModal(idx) { document.getElementById('sp-idx').value=idx; document.getElementById('sp-nom').value=gT()[idx].nombre; document.getElementById('sp-pass').value=''; openModal('modal-setpass'); }
+    window.openSetPassModal = openSetPassModal;
+    function saveTechPass() { const idx=document.getElementById('sp-idx').value, pass=document.getElementById('sp-pass').value.trim(); if(!pass) return; let t=gT(); t[idx].pass=pass; sT(t); closeModalCustom('modal-setpass'); updateAllViews(); }
+    window.saveTechPass = saveTechPass;
+
+    // ================= ELIMINACIÓN GENERAL =================
+    function promptDelete(type, id_or_idx, desc){
+      document.getElementById('del-type').value = type; document.getElementById('del-idx').value = id_or_idx; document.getElementById('del-desc').textContent = '¿Eliminar ' + desc + '?'; document.getElementById('del-pass').value = ''; openModal('modal-delete');
+    }
+    window.promptDelete = promptDelete;
+    function confirmDelete(){
+      const type = document.getElementById('del-type').value, val = document.getElementById('del-idx').value, pass = document.getElementById('del-pass').value;
+      if (type === 'tech' || type.startsWith('cmd_') || type === 'ext_hist' || type === 'ext_mod') { if(btoa(pass) !== 'VGFrZXNoeTEyMy0=') return alert("Clave admin incorrecta"); }
+      else { if(pass !== 'Hunter2026') return alert("Clave operativa incorrecta"); }
+
+      if(type === 'cat') { let d=gI(), p=d[val]; d.splice(val,1); sI(d); let m=gM().filter(x=>x.c!==p.codigo); sM(m); }
+      else if(type === 'tech') { let t=gT(); t.splice(val,1); sT(t); }
+      else if(type === 'mov') { let m=gM(), idx=m.findIndex(x=>x.id===val); if(idx!==-1){ let mov=m[idx], d=gI(), pIdx=d.findIndex(x=>x.codigo===mov.c); if(pIdx!==-1){ d[pIdx].cantidad += (mov.t==='in'?-mov.q:mov.q); if(d[pIdx].cantidad<0)d[pIdx].cantidad=0; sI(d); } m.splice(idx,1); sM(m); } }
+      else if(type === 'enc') { let e=gE(), idx=e.findIndex(x=>x.id===val); if(idx!==-1){ e.splice(idx,1); sE(e); } }
+      else if(type === 'cmd_ma') { let c=gC(); c.splice(val,1); sC(c); updateCmdViews(); closeModalCustom('modal-delete'); return; }
+      else if(type === 'cmd_mo') { let c=gC(), parts=val.split(','); c[parts[0]].modelos.splice(parts[1],1); sC(c); updateCmdViews(); closeModalCustom('modal-delete'); return; }
+      else if(type === 'cmd_c') { let c=gC(), parts=val.split(','); c[parts[0]].modelos[parts[1]].comandos.splice(parts[2],1); sC(c); updateCmdViews(); closeModalCustom('modal-delete'); return; }
+      else if(type === 'ext_hist') { let eh = gExtH(); eh.splice(val, 1); sExtH(eh); ext_renderAll(); closeModalCustom('modal-delete'); return; }
+      else if(type === 'ext_mod') { let m = gExtM(); m.splice(val, 1); sExtM(m); ext_renderAll(); closeModalCustom('modal-delete'); return; }
+      
+      closeModalCustom('modal-delete'); updateAllViews();
+    }
+    window.confirmDelete = confirmDelete;
+
+    // ================= CHARTS Y ACTUALIZACION =================
+    let cInv=null, cModels=null;
+    function updateCharts(){
+      const d=gI(); let ok=0, poco=0, agot=0;
+      if(d.length > 0){ ok=d.filter(x=>x.cantidad>10).length; poco=d.filter(x=>x.cantidad>0&&x.cantidad<=10).length; agot=d.filter(x=>x.cantidad<=0).length; } else agot=1;
+      
+      const ctxInv = document.getElementById('chartInv');
+      if(ctxInv) {
+          if(cInv) cInv.destroy();
+          cInv=new Chart(ctxInv,{type:'doughnut',data:{labels:['Normal','Poco','Crítico'],datasets:[{data:[ok,poco,agot],backgroundColor:['#16a34a','#d97706','#e61919'],borderWidth:2, borderColor:'#fff'}]},options:{cutout:'65%',maintainAspectRatio:false,plugins:{legend:{position:'right'}}}});
+      }
+      
+      const ctxMod = document.getElementById('chartModels');
+      if(ctxMod) {
+          if(cModels) cModels.destroy();
+          const bgColors = d.map(x => x.cantidad <= 0 ? '#e61919' : x.cantidad <= 10 ? '#d97706' : '#16a34a');
+          cModels=new Chart(ctxMod,{ type:'bar', data:{ labels: d.map(x => x.producto), datasets:[{ data: d.map(x => x.cantidad), backgroundColor: bgColors, borderRadius: 4 }] }, options:{ maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{y:{beginAtZero:true, grid:{color:'#e8e8e8'}},x:{grid:{display:false}}} } });
+      }
+    }
+    window.updateCharts = updateCharts;
+
+    function updateAllViews(){
+      renderAdminTechs();
+      const d=gI();
+      if(document.getElementById('rm-prod')) document.getElementById('rm-prod').innerHTML = d.length>0 ? d.map(p=>`<option value="${p.codigo}">${p.producto} (Disp: ${p.cantidad})</option>`).join('') : `<option value="">Vacio</option>`;
+      if(document.getElementById('rm-tech')) document.getElementById('rm-tech').value = loggedInTechName;
+      if(document.getElementById('enc-sender')) document.getElementById('enc-sender').value = loggedInTechName;
+      
+      document.getElementById('cat-table').innerHTML=d.map((p,idx)=>`<tr><td class="td-cod">${p.codigo}</td><td style="font-weight:600">${p.producto}</td><td class="td-num" style="font-weight:800; font-size:16px;">${p.cantidad}</td><td><span class="badge ${p.cantidad<=0?'badge-red':p.cantidad<=10?'badge-orange':'badge-green'}">OK</span></td><td style="text-align:right"><button class="btn btn-outline" onclick="openEditModal(${idx})">Editar</button><button class="btn btn-outline btn-delete" onclick="promptDelete('cat', ${idx}, 'equipo ${p.codigo}')">X</button></td></tr>`).join('')||`<tr><td colspan="5" class="empty">Catálogo vacío.</td></tr>`;
+      
+      const m = gM(), ins = m.filter(x => x.t === 'in').reverse(), outs = m.filter(x => x.t === 'out').reverse();
+      document.getElementById('in-table').innerHTML = ins.map((x)=>`<tr><td style="font-size:13px">${x.d}</td><td class="td-cod">${x.c}</td><td>${x.p}</td><td class="td-num" style="color:var(--green)">+${x.q}</td><td>${x.tech}</td><td style="text-align:right"><button class="btn btn-outline btn-delete" onclick="promptDelete('mov', '${x.id}', 'este ingreso')">X</button></td></tr>`).join('');
+      document.getElementById('out-table').innerHTML = outs.map((x)=>`<tr><td style="font-size:13px">${x.d}</td><td class="td-cod">${x.c}</td><td>${x.p}</td><td class="td-num" style="color:var(--red)">-${x.q}</td><td>${x.tech}</td><td style="text-align:right"><button class="btn btn-outline btn-delete" onclick="promptDelete('mov', '${x.id}', 'esta salida')">X</button></td></tr>`).join('');
+      
+      document.getElementById('enc-table-hist').innerHTML = gE().slice().reverse().map(x => `<tr><td style="font-weight:600;">${x.date}</td><td>${x.sender}</td><td style="color:var(--red); font-weight:600;">${x.receiver}</td><td>${x.dest||'-'}</td><td><span class="badge badge-orange">${x.courier}</span></td><td style="white-space:pre-wrap; font-size:12px;">${x.items}</td><td style="text-align:right"><button class="btn btn-outline btn-delete" onclick="promptDelete('enc', '${x.id}', 'esta encomienda')">X</button></td></tr>`).join('');
+    }
+    window.updateAllViews = updateAllViews;
+
+    // ================= ENCOMIENDAS =================
+    function initEncItemsArea() {
+      const area = document.getElementById('enc-items');
+      if(area.value === '') area.value = '• ';
+      const newArea = area.cloneNode(true); area.parentNode.replaceChild(newArea, area);
+      newArea.addEventListener('keydown', function(e) {
+        if(e.key === 'Enter') { 
+          e.preventDefault(); const pos = this.selectionStart; 
+          this.value = this.value.substring(0, pos) + '\n• ' + this.value.substring(pos, this.value.length); 
+          this.selectionStart = this.selectionEnd = pos + 3; 
+        }
+      });
+      const n = new Date(); document.getElementById('enc-date').value = n.toISOString().split('T')[0];
+    }
+    window.initEncItemsArea = initEncItemsArea;
+
+    // ================= COMANDOS GPS =================
+    function updateCmdViews() {
+      let c = gC() || [];
+      let marcasOpt = `<option value="">-- Seleccionar Marca --</option>` + c.map((m,i)=>`<option value="${i}">${m.nombre}</option>`).join('');
+      document.getElementById('c-marca').innerHTML = marcasOpt;
+      document.getElementById('c-modelo').innerHTML = '<option value="">-- Seleccionar Modelo --</option>'; document.getElementById('c-modelo').disabled = true;
+      document.getElementById('c-accion').innerHTML = '<option value="">-- Seleccionar Acción --</option>'; document.getElementById('c-accion').disabled = true;
+      document.getElementById('cmd-welcome').style.display = 'block'; document.getElementById('cmd-result-area').style.display = 'none';
+      document.getElementById('adm-c-marca').innerHTML = `<option value="all">Todas las Marcas</option>` + c.map((m,i)=>`<option value="${i}">${m.nombre}</option>`).join('');
+      document.getElementById('adm-c-modelo').innerHTML = `<option value="all">Todos los Modelos</option>`;
+      renderAdminCommands();
+    }
+    window.updateCmdViews = updateCmdViews;
+
+    function loadModelos() {
+      let mIdx = document.getElementById('c-marca').value; let moSel = document.getElementById('c-modelo'); let acSel = document.getElementById('c-accion');
+      if(mIdx==="") { moSel.innerHTML='<option value="">-- Seleccionar Modelo --</option>'; moSel.disabled=true; acSel.innerHTML='<option value="">-- Seleccionar Acción --</option>'; acSel.disabled=true; document.getElementById('cmd-welcome').style.display='block'; document.getElementById('cmd-result-area').style.display='none'; return; }
+      let c = gC() || []; let mods = c[mIdx].modelos || [];
+      moSel.innerHTML = `<option value="">-- Seleccionar Modelo --</option>` + mods.map((mo,i)=>`<option value="${i}">${mo.nombre}</option>`).join('');
+      moSel.disabled = false; acSel.innerHTML='<option value="">-- Seleccionar Acción --</option>'; acSel.disabled = true;
+      document.getElementById('cmd-welcome').style.display='block'; document.getElementById('cmd-result-area').style.display='none';
+    }
+    window.loadModelos = loadModelos;
+
+    function loadAcciones() {
+      let mIdx = document.getElementById('c-marca').value; let moIdx = document.getElementById('c-modelo').value; let acSel = document.getElementById('c-accion');
+      if(moIdx==="") { acSel.innerHTML='<option value="">-- Seleccionar Acción --</option>'; acSel.disabled=true; document.getElementById('cmd-welcome').style.display='block'; document.getElementById('cmd-result-area').style.display='none'; return; }
+      let c = gC() || []; let cmds = (c[mIdx].modelos[moIdx].comandos || []);
+      acSel.innerHTML = `<option value="">-- Seleccionar Acción --</option>` + cmds.map((cmd,i)=>`<option value="${i}">${cmd.accion}</option>`).join('');
+      acSel.disabled = false; document.getElementById('cmd-welcome').style.display='block'; document.getElementById('cmd-result-area').style.display='none';
+    }
+    window.loadAcciones = loadAcciones;
+
+    function showCommand() {
+      let mIdx = document.getElementById('c-marca').value, moIdx = document.getElementById('c-modelo').value, cIdx = document.getElementById('c-accion').value;
+      if(cIdx==="") { document.getElementById('cmd-welcome').style.display='block'; document.getElementById('cmd-result-area').style.display='none'; return; }
+      let c = gC() || []; let ma = c[mIdx], mo = ma.modelos[moIdx], cmd = mo.comandos[cIdx];
+      document.getElementById('cmd-breadcrumb').innerHTML = `${ma.nombre} <span style="color:var(--gray);">&rsaquo;</span> ${mo.nombre}`;
+      document.getElementById('res-title').textContent = cmd.accion; document.getElementById('res-badge').textContent = mo.nombre;
+      document.getElementById('res-cmd').textContent = cmd.comando; document.getElementById('res-expected').textContent = cmd.res || '-'; document.getElementById('res-params').textContent = cmd.par || 'Sin notas adicionales.';
+      document.getElementById('res-cmd-editable').value = cmd.comando;
+      document.getElementById('cmd-welcome').style.display = 'none'; document.getElementById('cmd-result-area').style.display = 'block';
+    }
+    window.showCommand = showCommand;
+
+    function copyCmd() { copyTextToClipboard(document.getElementById('res-cmd').textContent, "Comando base copiado"); }
+    window.copyCmd = copyCmd;
+    function copyEditableCmd() { copyTextToClipboard(document.getElementById('res-cmd-editable').value, "Comando modificado copiado"); }
+    window.copyEditableCmd = copyEditableCmd;
+
+    function openCmdModal(tipo) {
+      let c = gC() || [];
+      if(tipo==='marca'){ document.getElementById('mc-m-id').value=''; document.getElementById('mc-m-nom').value=''; openModal('modal-c-marca'); }
+      else if(tipo==='modelo'){ 
+        if(c.length===0) return alert("Agrega una Marca primero");
+        document.getElementById('mc-mo-marca').innerHTML = c.map((m,i)=>`<option value="${i}">${m.nombre}</option>`).join('');
+        document.getElementById('mc-mo-id').value=''; document.getElementById('mc-mo-nom').value=''; openModal('modal-c-modelo'); 
+      }
+      else if(tipo==='comando'){
+        if(c.length===0) return alert("Agrega una Marca y Modelo primero");
+        document.getElementById('mc-c-modelo').innerHTML = c.flatMap((m,i)=> (m.modelos || []).map((mo,j)=>`<option value="${i},${j}">${m.nombre} - ${mo.nombre}</option>`)).join('');
+        if(document.getElementById('mc-c-modelo').options.length===0) return alert("Agrega un Modelo primero");
+        document.getElementById('mc-c-id').value=''; document.getElementById('mc-c-acc').value=''; document.getElementById('mc-c-cmd').value=''; document.getElementById('mc-c-res').value=''; document.getElementById('mc-c-par').value=''; openModal('modal-c-comando');
+      }
+    }
+    window.openCmdModal = openCmdModal;
+
+    function saveCmdMarca() {
+      let n = document.getElementById('mc-m-nom').value.trim(); if(!n) return;
+      let c = gC() || []; let id = document.getElementById('mc-m-id').value;
+      if(id==='') c.push({nombre:n, modelos:[]}); else c[id].nombre = n;
+      sC(c); closeModalCustom('modal-c-marca'); updateCmdViews();
+    }
+    window.saveCmdMarca = saveCmdMarca;
+
+    function saveCmdModelo() {
+      let n = document.getElementById('mc-mo-nom').value.trim(), mIdx = document.getElementById('mc-mo-marca').value; if(!n || mIdx==="") return;
+      let c = gC() || []; let id = document.getElementById('mc-mo-id').value;
+      if(!c[mIdx].modelos) c[mIdx].modelos = []; 
+      if(id==='') c[mIdx].modelos.push({nombre:n, comandos:[]}); else { let parts=id.split(','); c[parts[0]].modelos[parts[1]].nombre = n; }
+      sC(c); closeModalCustom('modal-c-modelo'); updateCmdViews();
+    }
+    window.saveCmdModelo = saveCmdModelo;
+
+    function saveCmdComando() {
+      let sel = document.getElementById('mc-c-modelo').value; if(!sel) return;
+      let mIdx = sel.split(',')[0], moIdx = sel.split(',')[1];
+      let acc = document.getElementById('mc-c-acc').value.trim(), cmd = document.getElementById('mc-c-cmd').value.trim(), res = document.getElementById('mc-c-res').value.trim(), par = document.getElementById('mc-c-par').value.trim();
+      if(!acc || !cmd) return;
+      let c = gC() || []; let id = document.getElementById('mc-c-id').value;
+      if(!c[mIdx].modelos[moIdx].comandos) c[mIdx].modelos[moIdx].comandos = [];
+      if(id==='') c[mIdx].modelos[moIdx].comandos.push({accion:acc, comando:cmd, res:res, par:par}); else c[mIdx].modelos[moIdx].comandos[id] = {accion:acc, comando:cmd, res:res, par:par};
+      sC(c); closeModalCustom('modal-c-comando'); updateCmdViews();
+    }
+    window.saveCmdComando = saveCmdComando;
+
+    function openEditCmdModal(mIdx, moIdx, cIdx) {
+        let c = gC() || []; let cmd = c[mIdx].modelos[moIdx].comandos[cIdx];
+        document.getElementById('ec-mIdx').value = mIdx; document.getElementById('ec-moIdx').value = moIdx; document.getElementById('ec-cIdx').value = cIdx;
+        document.getElementById('ec-acc').value = cmd.accion; document.getElementById('ec-cmd').value = cmd.comando; document.getElementById('ec-res').value = cmd.res || ''; document.getElementById('ec-par').value = cmd.par || ''; document.getElementById('ec-pass').value = '';
+        openModal('modal-edit-cmd');
+    }
+    window.openEditCmdModal = openEditCmdModal;
+
+    function saveEditCmd() {
+        if(btoa(document.getElementById('ec-pass').value) !== 'VGFrZXNoeTEyMy0=') return alert('Clave incorrecta'); 
+        let mIdx = document.getElementById('ec-mIdx').value, moIdx = document.getElementById('ec-moIdx').value, cIdx = document.getElementById('ec-cIdx').value;
+        let c = gC() || [];
+        c[mIdx].modelos[moIdx].comandos[cIdx] = { accion: document.getElementById('ec-acc').value.trim(), comando: document.getElementById('ec-cmd').value.trim(), res: document.getElementById('ec-res').value.trim(), par: document.getElementById('ec-par').value.trim() };
+        sC(c); closeModalCustom('modal-edit-cmd'); updateCmdViews();
+    }
+    window.saveEditCmd = saveEditCmd;
+
+    function renderAdminCommands() {
+      let mFilt = document.getElementById('adm-c-marca').value; let c = gC() || []; let modFiltSel = document.getElementById('adm-c-modelo');
+      if(mFilt === 'all') { modFiltSel.innerHTML = `<option value="all">Todos los Modelos</option>`; } 
+      else {
+         let html = `<option value="all">Todos los Modelos de ${c[mFilt].nombre}</option>`; html += (c[mFilt].modelos || []).map((mo,j)=>`<option value="${j}">${mo.nombre}</option>`).join('');
+         if(modFiltSel.innerHTML !== html && !modFiltSel.innerHTML.includes(c[mFilt].nombre)) modFiltSel.innerHTML = html; 
+      }
+      let moFilt = modFiltSel.value; let list = document.getElementById('admin-cmd-list'); let html = '';
+      c.forEach((ma, i) => {
+        if(mFilt !== 'all' && mFilt != i) return;
+        html += `<li class="admin-cmd-item" style="border-left:4px solid var(--red);"><div><h4>${ma.nombre} (Marca)</h4></div><button class="btn btn-outline btn-delete" onclick="promptDelete('cmd_ma', ${i}, 'la marca ${ma.nombre}')">Borrar</button></li>`;
+        let modelosSeguros = ma.modelos || [];
+        modelosSeguros.forEach((mo, j) => {
+          if(moFilt !== 'all' && moFilt != j) return;
+          html += `<li class="admin-cmd-item" style="border-left:4px solid var(--orange); margin-left:20px;"><div><h4>${mo.nombre} (Modelo)</h4></div><button class="btn btn-outline btn-delete" onclick="promptDelete('cmd_mo', '${i},${j}', 'el modelo ${mo.nombre}')">Borrar</button></li>`;
+          let comandosSeguros = mo.comandos || [];
+          comandosSeguros.forEach((cmd, k) => {
+             html += `<li class="admin-cmd-item" style="margin-left:40px;"><div><h4>${cmd.accion}</h4><p style="font-family:monospace; color:var(--text-muted);">${cmd.comando}</p></div><div style="display:flex; gap:5px;"><button class="btn btn-outline" onclick="openEditCmdModal(${i}, ${j}, ${k})">Editar</button> <button class="btn btn-outline btn-delete" onclick="promptDelete('cmd_c', '${i},${j},${k}', 'el comando ${cmd.accion}')">X</button></div></li>`;
+          });
+        });
+      });
+      list.innerHTML = html || '<p class="empty">No hay datos en el repositorio.</p>';
+    }
+    window.renderAdminCommands = renderAdminCommands;
+
+    // ================= MÓDULO EQUIPOS EXTERNOS =================
+    let ext_codigosEscaneados = []; let ext_html5QrCode = null;
+
+    function ext_renderAll() {
+        const select = document.getElementById('ext-model'); const ul = document.getElementById('ext-model-list-ul');
+        select.innerHTML = '<option value="">-- Seleccione modelo --</option>'; ul.innerHTML = '';
+        gExtM().forEach((mod, index) => { select.innerHTML += `<option value="${mod}">${mod}</option>`; ul.innerHTML += `<li>${mod} <button class="delete-btn" onclick="promptDelete('ext_mod', ${index}, 'este modelo')">Eliminar</button></li>`; });
+        const hul = document.getElementById('ext-history-list-ul'); hul.innerHTML = ''; let hist = gExtH();
+        if(hist.length === 0) { hul.innerHTML = '<li style="justify-content:center; color:var(--text-muted); background:transparent; border:none;">No hay registros.</li>'; }
+        else { hist.forEach((reg, index) => { hul.innerHTML += `<li><span>📅 <strong>${reg.fecha}</strong> <br><small style="color:var(--text-muted)">👤 ${reg.tecnico} | 📌 ${reg.motivo}</small></span> <div style="display:flex; gap:5px;"><button class="btn btn-secondary" style="padding: 6px 10px; font-size: 12px; border-color: var(--success); color: var(--success);" onclick="ext_verDetalle(${index})">Detalle</button><button class="delete-btn" onclick="promptDelete('ext_hist', ${index}, 'registro de ${reg.fecha}')">X</button></div></li>`; }); }
+    }
+    window.ext_renderAll = ext_renderAll;
+
+    function ext_agregarModelo() { const v = document.getElementById('ext-new-model-input').value.trim(); if (v !== "") { let m = gExtM(); m.push(v); sExtM(m); document.getElementById('ext-new-model-input').value = ""; ext_renderAll(); } }
+    window.ext_agregarModelo = ext_agregarModelo;
+    function ext_verCamposPrevios() { if (!document.getElementById('ext-motivo').value || !document.getElementById('ext-model').value) { alert("⚠️ Selecciona el Motivo y el Modelo antes de registrar códigos."); return false; } return true; }
+    function ext_abrirCamara() { if (ext_verCamposPrevios()) document.getElementById('ext-camera-input').click(); } window.ext_abrirCamara = ext_abrirCamara;
+    function ext_abrirGaleria() { if (ext_verCamposPrevios()) document.getElementById('ext-file-input').click(); } window.ext_abrirGaleria = ext_abrirGaleria;
+
+    function ext_renderCodigos() {
+        const lista = document.getElementById('ext-lista-codigos'); document.getElementById('ext-badge-count').textContent = ext_codigosEscaneados.length;
+        if(ext_codigosEscaneados.length === 0) { lista.innerHTML = '<li style="color: var(--text-muted); font-size: 13px; justify-content: center; background: transparent; border: none;">Aún no hay códigos.</li>'; return; }
+        lista.innerHTML = ext_codigosEscaneados.map((item, index) => `<li><span>📦 <strong>${item.modelo}</strong> <br> 🏷️ <span style="color:var(--text-muted)">${item.codigo}</span></span><button class="delete-btn" onclick="ext_eliminarCodigo(${index})">X</button></li>`).join('');
+    }
+
+    function ext_agregarCodigoManual() {
+        if (!ext_verCamposPrevios()) return;
+        const input = document.getElementById('ext-code-manual'); const val = input.value.trim(); const mod = document.getElementById('ext-model').value;
+        if(val === "") return; if(ext_codigosEscaneados.some(c => c.codigo === val)) { alert("Código ya listado."); input.value = ""; return; }
+        ext_codigosEscaneados.push({ modelo: mod, codigo: val }); input.value = ""; ext_renderCodigos();
+    }
+    window.ext_agregarCodigoManual = ext_agregarCodigoManual;
+    function ext_eliminarCodigo(index) { ext_codigosEscaneados.splice(index, 1); ext_renderCodigos(); } window.ext_eliminarCodigo = ext_eliminarCodigo;
+
+    function ext_initScanner() { if (!ext_html5QrCode) ext_html5QrCode = new Html5Qrcode("ext-scanner-hidden"); }
+    function ext_scanImage(event) {
+        if (event.target.files.length === 0) return; if (!ext_verCamposPrevios()) return;
+        const file = event.target.files[0]; const mod = document.getElementById('ext-model').value; ext_initScanner();
+        const st = document.getElementById('ext-scan-status'); st.style.color = "var(--red)"; st.textContent = "⏳ Analizando foto...";
+        setTimeout(() => {
+            ext_html5QrCode.scanFile(file, true).then(decoded => {
+                st.textContent = "✅ ¡Código detectado!"; setTimeout(() => st.textContent = "", 2000);
+                if(ext_codigosEscaneados.some(c => c.codigo === decoded)) alert("⚠️ Código ya listado."); else { ext_codigosEscaneados.push({ modelo: mod, codigo: decoded }); ext_renderCodigos(); if(navigator.vibrate) navigator.vibrate(200); }
+            }).catch(e => { st.style.color = "var(--red)"; st.textContent = "❌ No se pudo leer."; setTimeout(() => st.textContent = "", 4000); }).finally(() => { document.getElementById('ext-file-input').value = ""; document.getElementById('ext-camera-input').value = ""; });
+        }, 150);
+    }
+    window.ext_scanImage = ext_scanImage;
+
+    function ext_mostrarResumenFinal() {
+        if (!ext_verCamposPrevios()) return; if (ext_codigosEscaneados.length === 0) return alert("Agrega al menos un código.");
+        const mot = document.getElementById('ext-motivo').value; const tec = loggedInTechName; const f = new Date().toLocaleString('es-PE');
+        let agrupados = {}; ext_codigosEscaneados.forEach(i => { if(!agrupados[i.modelo]) agrupados[i.modelo] = []; agrupados[i.modelo].push(i.codigo); });
+        let listTxt = ""; for (let m in agrupados) { listTxt += `${m}\n${agrupados[m].join('\n')}\n\n`; }
+        const resStr = `*REPORTE DE EQUIPOS HUNTER*\n-----------------------------\n📌 *Motivo:* ${mot}\n👤 *Técnico:* ${tec}\n🕒 *Fecha:* ${f}\n-----------------------------\n🏷️ *CÓDIGOS PROCESADOS (${ext_codigosEscaneados.length}):*\n\n${listTxt}-----------------------------`;
+        document.getElementById('ext-summary-text').textContent = resStr; document.getElementById('ext-summary-box').style.display = 'block';
+        let eh = gExtH(); eh.unshift({ id: Date.now(), fecha: f, tecnico: tec, motivo: mot, textoResumen: resStr }); sExtH(eh); ext_renderAll();
+    }
+    window.ext_mostrarResumenFinal = ext_mostrarResumenFinal;
+
+    function ext_copiarResumen() { copyTextToClipboard(document.getElementById('ext-summary-text').textContent, "¡Resumen copiado!"); } window.ext_copiarResumen = ext_copiarResumen;
+    function ext_enviarCorreo() {
+        const txt = document.getElementById('ext-summary-text').textContent; const mot = document.getElementById('ext-motivo').value;
+        window.location.href = `mailto:asistentestalleres@hunter.com.pe?subject=${encodeURIComponent(`Reporte de Equipos Hunter - ${mot} - ${loggedInTechName}`)}&body=${encodeURIComponent(txt)}`;
+        setTimeout(() => { if(confirm("¿Limpiar formulario para nuevo registro?")) { ext_codigosEscaneados=[]; ext_renderCodigos(); document.getElementById('ext-motivo').value=""; document.getElementById('ext-model').value=""; document.getElementById('ext-summary-box').style.display='none'; } }, 1500);
+    }
+    window.ext_enviarCorreo = ext_enviarCorreo;
+
+    let ext_currentDetail = "";
+    function ext_verDetalle(idx) { ext_currentDetail = gExtH()[idx].textoResumen; document.getElementById('ext-detail-text').textContent = ext_currentDetail; openModal('modal-ext-detail'); } window.ext_verDetalle = ext_verDetalle;
+    function ext_copiarDetalle() { copyTextToClipboard(ext_currentDetail, "¡Copiado!"); } window.ext_copiarDetalle = ext_copiarDetalle;
+
+    // ================= BACKUP MANUAL =================
+    function downloadBackup() {
+        const dataToSave = { fecha_backup: new Date().toLocaleString('es-PE'), datos: localDB };
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dataToSave, null, 2));
+        const dateObj = new Date(); const dateString = dateObj.getFullYear() + "-" + String(dateObj.getMonth() + 1).padStart(2, '0') + "-" + String(dateObj.getDate()).padStart(2, '0') + "_" + String(dateObj.getHours()).padStart(2, '0') + "-" + String(dateObj.getMinutes()).padStart(2, '0');
+        const fileName = "Hunter_Backup_" + dateString + ".json";
+        const dlAnchorElem = document.createElement('a'); dlAnchorElem.setAttribute("href", dataStr); dlAnchorElem.setAttribute("download", fileName); document.body.appendChild(dlAnchorElem); dlAnchorElem.click(); dlAnchorElem.remove();
+        alert("¡Backup descargado correctamente! Revisa tu carpeta de Descargas.");
+    }
+    window.downloadBackup = downloadBackup;
+
+    // ================= INICIALIZACIÓN BÁSICA DE DISPOSITIVOS =================
+    function addProduct() {
+      const c=document.getElementById('np-cod').value.toUpperCase(), n=document.getElementById('np-nom').value, s=parseInt(document.getElementById('np-stk').value)||0;
+      if(!c||!n) return; let d=gI(); if(!d.find(p=>p.codigo===c)){ d.push({codigo:c, producto:n, cantidad:s}); sI(d); closeModalCustom('modal-prod'); updateAllViews(); }
+    }
+    window.addProduct = addProduct;
+    function openEditModal(idx){ const p=gI()[idx]; document.getElementById('ep-idx').value=idx; document.getElementById('ep-cod').value=p.codigo; document.getElementById('ep-nom').value=p.producto; document.getElementById('ep-stk').value=p.cantidad; document.getElementById('ep-pass').value=''; document.getElementById('modal-edit-prod').classList.add('open'); }
+    window.openEditModal = openEditModal;
+    function closeEditModal(){document.getElementById('modal-edit-prod').classList.remove('open');document.getElementById('ep-msg').className = 'form-msg';}
+    window.closeEditModal = closeEditModal;
+    function saveEdit(){
+      if(document.getElementById('ep-pass').value !== 'Hunter2026') return;
+      const idx=document.getElementById('ep-idx').value, cod=document.getElementById('ep-cod').value.trim().toUpperCase(), nom=document.getElementById('ep-nom').value.trim(), stk=parseInt(document.getElementById('ep-stk').value)||0;
+      if(!cod||!nom) return; const d=gI(); if(d.findIndex(p=>p.codigo===cod)!==-1 && d.findIndex(p=>p.codigo===cod)!=idx) return;
+      d[idx]={codigo:cod, producto:nom, cantidad:stk}; sI(d); closeEditModal(); updateAllViews();
+    }
+    window.saveEdit = saveEdit;
+    function regMov(){
+      const t=document.getElementById('rm-tipo').value, c=document.getElementById('rm-prod').value, q=parseInt(document.getElementById('rm-qty').value), tech=document.getElementById('rm-tech').value;
+      const msg=document.getElementById('rm-msg'); if(!c||!tech||!q||q<=0) return;
+      let d=gI(), idx=d.findIndex(x=>x.codigo===c); if(idx===-1)return;
+      if(t==='out' && d[idx].cantidad<q){msg.className='form-msg err';msg.textContent='Stock insuficiente.';return;}
+      d[idx].cantidad += (t==='in' ? q : -q); sI(d); let m=gM(); const dt=new Date();
+      m.push({id: Date.now().toString(), t:t, c:c, p:d[idx].producto, q:q, tech:tech, d: dt.toLocaleDateString('es-PE')+' '+dt.toLocaleTimeString('es-PE',{hour:'2-digit',minute:'2-digit'})}); sM(m);
+      msg.className='form-msg'; msg.textContent='¡Registrado con éxito!'; msg.style.color='var(--green)'; document.getElementById('rm-qty').value='1'; setTimeout(()=>{msg.textContent=''},3000); updateAllViews();
+    }
+    window.regMov = regMov;
+
+    function regEnc() {
+      const r = document.getElementById('enc-receiver').value, dst = document.getElementById('enc-dest').value, d = document.getElementById('enc-date').value, c = document.getElementById('enc-courier').value, i = document.getElementById('enc-items').value;
+      if(!r || !dst || !d || !i) return alert("Faltan datos");
+      let e = gE(); e.push({ id: Date.now().toString(), sender: loggedInTechName, receiver: r, dest: dst, date: d, courier: c || '-', items: i }); sE(e);
+      alert("Encomienda Registrada"); updateAllViews();
+    }
+    window.regEnc = regEnc;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      const n=new Date(); document.getElementById('nav-date').textContent = n.toLocaleDateString('es-PE',{day:'numeric',month:'short',year:'numeric'});
+    });
+
+} catch (error) {
+    alert("Error crítico al cargar el sistema.");
+}
+
+// ================= LÓGICA DEL CHATBOT IA Y PING =================
+// ⚠️ PEGA AQUÍ TU ENLACE DE NGROK CADA VEZ QUE LO ABRAS:
+const SERVIDOR_IA = "https://nondefensive-miscellaneous-aimee.ngrok-free.dev";
+
+function toggleChat() {
+    document.getElementById('chatbot-window').classList.toggle('open');
+}
+
+// Ping para saber si la IA está viva a través del internet
+async function checkIAStatus() {
+    try {
+        const res = await fetch(SERVIDOR_IA + '/status', {
+            // Este header es crucial para que Ngrok no bloquee la conexión
+            headers: { 'ngrok-skip-browser-warning': 'true' }
+        });
+        if(res.ok) {
+            document.getElementById('ia-status-dot').className = 'cloud-dot online';
+            document.getElementById('ia-status-text').textContent = '(Online)';
+            document.getElementById('ia-status-text').style.color = '#4ade80';
+        } else {
+            throw new Error('Not OK');
+        }
+    } catch(e) {
+        document.getElementById('ia-status-dot').className = 'cloud-dot offline';
+        document.getElementById('ia-status-text').textContent = '(Offline)';
+        document.getElementById('ia-status-text').style.color = '#fca5a5';
+    }
+}
+// Chequear cada 5 segundos
+setInterval(checkIAStatus, 5000);
+setTimeout(checkIAStatus, 1000);
+
+async function enviarMsgIA() {
+    const input = document.getElementById('chat-input-text');
+    const body = document.getElementById('chat-body');
+    const pregunta = input.value.trim();
+    if (!pregunta) return;
+
+    body.innerHTML += `<div class="chat-msg msg-user">${pregunta}</div>`;
+    input.value = '';
+    
+    const loadId = 'loading-' + Date.now();
+    body.innerHTML += `<div class="chat-msg msg-ai" id="${loadId}"><em>Analizando... ⏳</em></div>`;
+    body.scrollTop = body.scrollHeight;
+
+    try {
+        const res = await fetch(SERVIDOR_IA + '/chat', {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'ngrok-skip-browser-warning': 'true' // Permiso para el túnel
+            },
+            body: JSON.stringify({ pregunta: pregunta })
+        });
+        
+        const data = await res.json();
+        document.getElementById(loadId).remove();
+
+        const textoFormateado = data.respuesta.replace(/\n/g, '<br>');
+        const msgId = 'ai-msg-' + Date.now();
+        
+        let iaMsg = `
+        <div class="chat-msg msg-ai" style="position:relative; padding-bottom: 35px;">
+            <div id="${msgId}">${textoFormateado}</div>
+            <button onclick="copyTextToClipboard(document.getElementById('${msgId}').innerText, '¡Respuesta copiada!')" 
+                    style="position:absolute; bottom:5px; right:10px; background:var(--gray-light); border:none; padding:4px 8px; border-radius:4px; font-size:11px; cursor:pointer; color:var(--dark); font-weight:bold; transition:0.2s;">
+                📋 COPIAR TEXTO
+            </button>
+        </div>`;
+        
+        body.innerHTML += iaMsg;
+
+    } catch (error) {
+        document.getElementById(loadId).remove();
+        body.innerHTML += `<div class="chat-msg msg-ai" style="color:var(--red); font-weight:bold;">Error: No se pudo conectar con el servidor IA. Asegúrate de que el link de Ngrok esté actualizado en el código.</div>`;
+    }
+    
+    body.scrollTop = body.scrollHeight;
+}
+</script>
+</body>
+</html>
